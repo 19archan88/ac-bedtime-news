@@ -18,7 +18,7 @@ class ProfileStoreTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             require_ready(self.root)
         update_profile(self.root, {'timezone': 'Asia/Shanghai',
-            'onboarding': {'acknowledged': True, 'decisions': {'age': 'deferred', 'school': 'deferred', 'family_members': 'declined'}}}, True)
+            'onboarding': {'storage_consent': True, 'decisions': {'age': 'deferred', 'school': 'deferred', 'family_members': 'declined'}}}, True)
         saved, target = require_ready(self.root)
         self.assertEqual(target, 'child-a')
         update_profile(self.root, {'children': [{'id': 'child-a', 'birth_date': '2020-01-01'}], 'custom': {'retain': True}}, True)
@@ -50,9 +50,7 @@ class ProfileStoreTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             prepare(source, archive=self.root)
         self.assertFalse(source.with_suffix('.html').exists())
-        with self.assertRaises(ValueError):
-            prepare(source, temporary=True)
-        result = prepare(source, temporary=True, acknowledged=True)
+        result = prepare(source, temporary=True)
         self.assertTrue(result.exists())
         self.assertIsNone(read_profile(self.root))
 
@@ -66,13 +64,15 @@ class ProfileStoreTests(unittest.TestCase):
 
     def test_sibling_decisions_do_not_leak(self):
         value = update_profile(self.root, {'children': [{'id': 'a'}, {'id': 'b'}],
-            'timezone': 'UTC', 'onboarding': {'acknowledged': True,
+            'timezone': 'UTC', 'onboarding': {'storage_consent': True,
             'decisions': {'age': 'deferred', 'alias': 'deferred', 'school': 'deferred', 'family_members': 'deferred'}}}, True)
-        self.assertFalse(status(value, 'b')['ready'])
+        self.assertIn('age', status(value, 'b')['unanswered'])
+        self.assertTrue(status(value, 'b')['ready'])
         value = update_profile(self.root, {'children': [{'id': 'b', 'onboarding': {'decisions': {
             'age': 'deferred', 'alias': 'deferred', 'school': 'deferred'}}}]}, True)
         self.assertTrue(status(value, 'b')['ready'])
-        self.assertFalse(status(value, 'a')['ready'])
+        self.assertIn('age', status(value, 'a')['unanswered'])
+        self.assertTrue(status(value, 'a')['ready'])
 
     def test_new_school_baseline_does_not_erase_history(self):
         from test_family_profile import baseline

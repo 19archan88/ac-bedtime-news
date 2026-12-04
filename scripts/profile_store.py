@@ -71,7 +71,9 @@ def merge(old, patch, _path=()):
 
 def status(profile, child_id=None):
     if profile is None:
-        return {'state': 'not_started', 'ready': False, 'missing': ['initialization']}
+        return {'state': 'not_started', 'ready': False, 'storage_ready': False,
+                'storage_consent': None, 'background_complete': False,
+                'missing': ['initialization']}
     children = profile.get('children', [])
     if not isinstance(children, list):
         raise ValueError('children must be a list')
@@ -121,9 +123,20 @@ def status(profile, child_id=None):
         raise ValueError('Missing-field decisions must be deferred or declined')
     unanswered = [key for key in missing if decisions.get(key) not in ('deferred', 'declined')]
     acknowledged = profile.get('onboarding', {}).get('acknowledged') is True
-    ready = acknowledged and child is not None and not unanswered
+    onboarding = profile.get('onboarding', {})
+    consent = onboarding.get('storage_consent')
+    if consent is not None and type(consent) is not bool:
+        raise ValueError('storage_consent must be true, false or null')
+    legacy = (profile.get('profile_version') == '2.0'
+              and 'storage_consent' not in onboarding and acknowledged)
+    if legacy:
+        consent = True
+    ready = consent is True and child is not None
     return {'state': 'complete' if ready and not missing else 'partial',
-            'ready': ready, 'child_id': child_id, 'missing': missing,
+            'ready': ready, 'storage_ready': ready, 'storage_consent': consent,
+            'consent_source': 'legacy_v2.0' if legacy else 'explicit',
+            'background_complete': not missing,
+            'child_id': child_id, 'missing': missing,
             'unanswered': unanswered, 'acknowledged': acknowledged}
 
 
@@ -133,15 +146,20 @@ def update_profile(archive, patch, confirmed=False):
     if not isinstance(patch, dict):
         raise ValueError('Patch must be an object')
     root = archive_path(archive)
-    old = read_profile(root) or {'profile_version': '2.0', 'family_id': str(uuid.uuid4()),
+    old = read_profile(root) or {'profile_version': '2.1', 'family_id': str(uuid.uuid4()),
                                  'children': [], 'family_members': [], 'revision': 0}
+    # Preserve an existing v2.0 archive's authorization during an authorized update.
+    if old.get('profile_version') == '2.0':
+        onboarding = old.setdefault('onboarding', {})
+        if 'storage_consent' not in onboarding:
+            onboarding['storage_consent'] = True if onboarding.get('acknowledged') is True else None
     # Metadata is maintained here, never trusted from imported patches.
     forbidden = {'family_id', 'revision', 'last_updated', 'archive_path', 'profile_version', 'change_history'}
     if forbidden.intersection(patch):
         raise ValueError('Patch contains system-managed metadata')
     value = merge(old, patch)
     status(value)  # Validate before touching existing storage.
-    value.update(profile_version='2.0', archive_path=str(root),
+    value.update(profile_version='2.1', archive_path=str(root),
                  family_id=old.get('family_id') or str(uuid.uuid4()),
                  revision=old.get('revision', 0) + 1,
                  last_updated=datetime.now(timezone.utc).isoformat())
@@ -172,7 +190,8 @@ def require_ready(archive, child_id=None):
     value = read_profile(archive)
     result = status(value, child_id)
     if not result['ready']:
-        raise ValueError('Initialization requires user response: ' + json.dumps(result, ensure_ascii=False))
+        raise ValueError('Persistent reports require storage consent and a selected child: '
+                         + json.dumps(result, ensure_ascii=False))
     return value, result['child_id']
 
 

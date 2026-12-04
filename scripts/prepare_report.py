@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Official report entry point: require acknowledged onboarding before rendering."""
+"""Render temporary reports or require consent and child selection for archiving."""
 import argparse
 from pathlib import Path
 from build_report_html import build
@@ -9,11 +9,11 @@ from render_retry import render
 
 def prepare(source, archive=None, child_id=None, temporary=False, acknowledged=False, output=None, headline=None, audience=None):
     if temporary:
-        if archive or not acknowledged:
-            raise ValueError('Temporary mode requires explicit onboarding acknowledgement and no archive')
+        if archive:
+            raise ValueError('Temporary mode cannot use a family archive')
         return render(build, source, output, headline, audience)
     if not archive:
-        raise ValueError('Choose a private archive or explicitly acknowledged temporary mode')
+        raise ValueError('Choose an authorized private archive or use --temporary')
     _, selected = require_ready(archive, child_id)
     destination = Path(archive).expanduser().resolve() / 'children' / selected / 'reports'
     if output:
@@ -27,7 +27,8 @@ def main():
     parser.add_argument('--archive')
     parser.add_argument('--child-id')
     parser.add_argument('--temporary', action='store_true')
-    parser.add_argument('--onboarding-acknowledged', action='store_true')
+    parser.add_argument('--onboarding-acknowledged', action='store_true',
+                        help='Legacy compatibility flag; reading a guide is not required for temporary analysis.')
     parser.add_argument('--output')
     parser.add_argument('--headline')
     parser.add_argument('--audience', choices=['parent', 'child'], default=None,

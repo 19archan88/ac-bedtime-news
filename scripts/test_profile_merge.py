@@ -15,7 +15,7 @@ class ProfileMergeTests(unittest.TestCase):
             with self.subTest(decision=decision), tempfile.TemporaryDirectory() as directory:
                 archive = Path(directory)
                 first = update_profile(archive, {'children': [{'id': 'a', 'alias': '示例'}],
-                    'timezone': 'UTC', 'onboarding': {'acknowledged': True,
+                    'timezone': 'UTC', 'onboarding': {'storage_consent': True,
                     'decisions': {'age': 'deferred', 'school': 'deferred'}}}, True)
                 before = (archive/'FAMILY-profile.json').read_bytes()
                 patch = archive/'patch.json'

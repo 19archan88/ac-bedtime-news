@@ -54,7 +54,7 @@ class OnboardingCLITests(unittest.TestCase):
             self.assertNotEqual(deliver().returncode, 0)
             self.assertFalse(list(archive.rglob('*.html')))
             update({'timezone': 'UTC', 'family_members': [{'id': 'adult-a', 'role': '家长'}],
-                    'onboarding': {'acknowledged': True, 'decisions': {'age': 'deferred', 'school': 'deferred'}}})
+                    'onboarding': {'storage_consent': True, 'decisions': {'age': 'deferred', 'school': 'deferred'}}})
             self.assertTrue(status()['ready'])
             self.assertIn('age', status()['missing'])
             update({'children': [{'id': 'fictional-child', 'birth_date': '2023-01-01',

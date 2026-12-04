@@ -1,4 +1,4 @@
 interface:
   display_name: "ac-bedtime-news"
-  short_description: "通用版：使用者自定义家庭资料，交付文字、Markdown 与离线 HTML"
-  default_prompt: "请使用 $ac-bedtime-news 通用版分析我提供的睡前对话；首次使用请提醒我设置孩子及家庭成员信息，按我的设置自动推算年龄和年级；若我未指定格式，直接交付完整文字报告、Markdown 和可按需导出 PDF、PNG 的离线 HTML，并按我的归档要求更新状态。"
+  short_description: "通用版：直接接收已有材料，内置流程卡与手册，家庭背景按需补充"
+  default_prompt: "请使用 $ac-bedtime-news 通用版处理我已有的睡前对话材料；无需固定输入格式，先读取，只询问必要问题；首次提供流程卡与家长手册，背景按需补充，按我的交付与保存要求执行。"
