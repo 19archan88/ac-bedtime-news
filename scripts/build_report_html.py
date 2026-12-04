@@ -36,7 +36,7 @@ def build(source, output=None, headline=None, audience="parent"):
         "audience": audience, "sourceName": source.name,
         "sourceSha256": hashlib.sha256(raw).hexdigest(),
         "markdownBase64": base64.b64encode(raw).decode("ascii"),
-        "renderVersion": "2.4.3",
+        "renderVersion": "2.4.4",
     }
     web = ROOT / "assets" / "web"
     template = (web / "report.html").read_text(encoding="utf-8")

@@ -54,6 +54,8 @@
  .quotes>ul{gap:10px}.quotes>ul>li{grid-template-columns:42% minmax(0,1fr);gap:22px;padding:16px 18px;box-shadow:none;break-inside:avoid}.quotes>ul>li:first-child{padding-top:16px}.quotes>ul>li>strong{font-size:13pt}.quote-note{font-size:11pt;line-height:1.85}
  .posture > ol>li{padding:16px 18px 16px 51px;box-shadow:none;break-inside:avoid}.posture > ol>li>strong{font-size:11pt}.posture > ol>li:before{font-size:13pt;left:17px;top:19px}
  .chapter.sediment{break-inside:avoid}.report-footer{break-inside:avoid;padding:16px 18px 14px;border-top-width:2px}.footer-mark{margin-bottom:17px;font-size:9pt}.footer-meta strong{font-size:12pt}.footer-meta div span,.footer-meta small{font-size:8.5pt}.footer-meta small{margin-top:10px}.report-footer .byline{font-size:8.5pt;margin-top:17px;padding-top:12px}
+ /* Keep the ending and byline together across the chapter container boundary. */
+ #chapters{display:contents}.chapter.sediment{break-inside:auto}#chapters>.chapter:last-child{break-after:avoid-page}#chapters>.chapter:last-child>:last-child{break-after:avoid-page}.report-footer{break-before:avoid-page;break-inside:avoid-page}
  .chapter table{font-size:10pt}.chapter thead{display:table-header-group}.chapter tr{break-inside:avoid}
 }
 

@@ -11,7 +11,7 @@ import sys
 
 
 def parse_date(value):
-    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+    if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
         raise ValueError("Date must use YYYY-MM-DD")
     return date.fromisoformat(value)
 
@@ -72,29 +72,50 @@ def year_context(value):
                         "last_anchor_friday", "expected_weekly_keys")} for m in months]}
 
 
+def validate_school_baseline(baseline):
+    if not isinstance(baseline, dict):
+        raise ValueError('school_baselines entries must be objects')
+    required = ('effective_date', 'grade_index', 'promotion_day', 'stages')
+    missing = [key for key in required if key not in baseline]
+    if missing:
+        raise ValueError('School baseline missing required fields: ' + ', '.join(missing))
+    parse_date(baseline['effective_date'])
+    index = baseline['grade_index']
+    if type(index) is not int or index < 1:
+        raise ValueError('grade_index must be a positive integer')
+    promotion = baseline['promotion_day']
+    if not isinstance(promotion, str) or not re.fullmatch(r'\d{2}-\d{2}', promotion):
+        raise ValueError('promotion_day must use MM-DD')
+    parse_date('2001-' + promotion)  # Must exist every year.
+    stages = baseline['stages']
+    if not isinstance(stages, list) or not stages:
+        raise ValueError('stages must be a nonempty list')
+    for stage in stages:
+        if (not isinstance(stage, dict) or not isinstance(stage.get('name'), str)
+                or not stage['name'].strip() or type(stage.get('years')) is not int or stage['years'] < 1):
+            raise ValueError('Each school stage needs a name and positive years')
+    if index > sum(s['years'] for s in stages):
+        raise ValueError('Baseline grade exceeds configured school stages')
+
+
 def grade_context(day, baselines):
     """Use the latest confirmed baseline, preserving earlier school history."""
+    if baselines is None:
+        return None
+    if not isinstance(baselines, list):
+        raise ValueError('school_baselines must be a list')
     if not baselines:
         return None
     applicable = []
     seen = set()
     for baseline in baselines:
+        validate_school_baseline(baseline)
         effective = parse_date(baseline['effective_date'])
         if effective in seen:
             raise ValueError('Duplicate school baseline date')
         seen.add(effective)
-        index = baseline['grade_index']
-        if type(index) is not int or index < 1:
-            raise ValueError('grade_index must be a positive integer')
         promotion = baseline['promotion_day']
-        if not re.fullmatch(r'\d{2}-\d{2}', promotion):
-            raise ValueError('promotion_day must use MM-DD')
         boundary = parse_date('2001-' + promotion)  # Must exist every year.
-        stages = baseline['stages']
-        if not stages or any(not s['name'] or type(s['years']) is not int or s['years'] < 1 for s in stages):
-            raise ValueError('Each school stage needs a name and positive years')
-        if index > sum(s['years'] for s in stages):
-            raise ValueError('Baseline grade exceeds configured school stages')
         if effective <= day:
             applicable.append((effective, baseline, boundary))
     if not applicable:

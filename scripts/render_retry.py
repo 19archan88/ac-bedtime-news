@@ -46,6 +46,34 @@ def settings_for(page, raw, report_id):
     return settings
 
 
+def read_receipt(path, allowed):
+    if not path.exists():
+        return {}
+    saved = json.loads(path.read_text(encoding='utf-8'))
+    message = '渲染回执字段缺失或无效；请核对并恢复回执，不能直接覆盖。'
+    if not isinstance(saved, dict):
+        raise ValueError(message)
+    if any(not isinstance(saved.get(key), str) or not saved[key]
+           for key in ('source', 'output')):
+        raise ValueError(message)
+    if not isinstance(saved.get('source_sha256'), str) or not re.fullmatch(r'[0-9a-f]{64}', saved['source_sha256']):
+        raise ValueError(message)
+    if saved.get('status') not in ('rendering', 'failed', 'complete'):
+        raise ValueError(message)
+    options = saved.get('options')
+    if (not isinstance(options, dict) or 'headline' not in options
+            or not isinstance(options.get('audience'), str) or options['audience'] not in allowed
+            or (options['headline'] is not None and not isinstance(options['headline'], str))):
+        raise ValueError(message)
+    if saved['status'] == 'complete':
+        for key in ('renderer_sha256', 'html_sha256'):
+            if not isinstance(saved.get(key), str) or not re.fullmatch(r'[0-9a-f]{64}', saved[key]):
+                raise ValueError(message)
+    if saved['status'] == 'failed' and not isinstance(saved.get('error'), str):
+        raise ValueError(message)
+    return saved
+
+
 def render(builder, source, output=None, headline=None, audience=None, allowed=('parent', 'child')):
     source = Path(source).resolve()
     output = Path(output).resolve() if output else source.with_suffix('.html')
@@ -55,9 +83,7 @@ def render(builder, source, output=None, headline=None, audience=None, allowed=(
     if not raw.decode('utf-8-sig').strip():
         raise ValueError('报告正文为空。')
     receipt_path = output.parent/'.qa'/(output.name+'.render.json')
-    saved = json.loads(receipt_path.read_text(encoding='utf-8')) if receipt_path.exists() else {}
-    if not isinstance(saved, dict):
-        raise ValueError('渲染回执格式无效；请核对回执，不能直接覆盖。')
+    saved = read_receipt(receipt_path, allowed)
     identity = {'source': str(source), 'output': str(output), 'source_sha256': sha(raw)}
     same_source = all(saved.get(k) == v for k, v in identity.items())
     previous = saved.get('options') if same_source else None

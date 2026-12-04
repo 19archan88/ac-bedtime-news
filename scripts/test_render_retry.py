@@ -119,6 +119,38 @@ class RenderRetryTests(unittest.TestCase):
             self.generate()
         self.assertEqual(self.html.read_bytes(), original)
 
+    def test_incomplete_receipt_is_rejected_before_overwriting(self):
+        self.generate(headline='保留提要', audience=SECOND_AUDIENCE)
+        saved = json.loads(self.receipt.read_text(encoding='utf-8'))
+        original_html = self.html.read_bytes()
+        variants = [{}]
+        for key in ('source', 'output', 'source_sha256', 'status', 'options', 'html_sha256', 'renderer_sha256'):
+            value = dict(saved)
+            del value[key]
+            variants.append(value)
+        for options in ({}, {'audience': SECOND_AUDIENCE}, {'headline': None},
+                        {'headline': None, 'audience': []}):
+            variants.append(dict(saved, options=options))
+        for value in variants:
+            for html_exists in (True, False):
+                with self.subTest(value=value, html_exists=html_exists):
+                    if html_exists:
+                        self.html.write_bytes(original_html)
+                    else:
+                        self.html.unlink(missing_ok=True)
+                    raw = json.dumps(value).encode('utf-8')
+                    self.receipt.write_bytes(raw)
+                    with self.assertRaisesRegex(ValueError, '回执'):
+                        self.generate()
+                    self.assertEqual(self.receipt.read_bytes(), raw)
+                    self.assertEqual(self.html.exists(), html_exists)
+                    if html_exists:
+                        self.assertEqual(self.html.read_bytes(), original_html)
+        self.receipt.write_text(json.dumps(saved), encoding='utf-8')
+        self.generate()
+        self.assertEqual(self.settings()['audience'], SECOND_AUDIENCE)
+        self.assertEqual(self.settings()['headline'], '保留提要')
+
     def test_expected_cli_errors_are_concise_and_nonzero(self):
         archive = self.root/'archive'
         bad_patch = self.root/'bad.json'

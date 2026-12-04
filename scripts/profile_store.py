@@ -53,6 +53,8 @@ def merge(old, patch, _path=()):
             baselines = {item['effective_date']: deepcopy(item) for item in result.get(key, [])}
             seen = set()
             for item in value:
+                if not isinstance(item, dict) or 'effective_date' not in item:
+                    raise ValueError('Each school baseline needs an effective_date')
                 effective = item['effective_date']
                 parse_date(effective)
                 if effective in seen:

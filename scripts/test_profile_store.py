@@ -88,6 +88,35 @@ class ProfileStoreTests(unittest.TestCase):
             update_profile(self.root, {'children': [{'id': 'a', 'birth_date': '2029-02-30'}]}, True)
         self.assertEqual(before, read_profile(self.root))
 
+    def test_invalid_school_patches_preserve_profile_and_report_cli_error(self):
+        import json
+        import subprocess
+        import sys
+        from test_family_profile import baseline
+        update_profile(self.root, {'children': [{'id': 'child-a', 'school_baselines': [baseline()]}]}, True)
+        original = (self.root / 'FAMILY-profile.json').read_bytes()
+        invalid = [None, {}, {'effective_date': '2030-01-01'}]
+        for key in ('grade_index', 'promotion_day', 'stages'):
+            item = baseline()
+            del item[key]
+            invalid.append(item)
+        for change in ({'effective_date': 2030}, {'promotion_day': None},
+                       {'stages': {}}, {'stages': [None]}, {'stages': [{'name': '小学'}]}):
+            invalid.append(dict(baseline(), **change))
+        patch_file = self.root / 'invalid-patch.json'
+        for value in invalid:
+            with self.subTest(value=value):
+                patch_file.write_text(json.dumps({'children': [{'id': 'child-a', 'school_baselines': [value]}]}), encoding='utf-8')
+                result = subprocess.run([sys.executable, '-X', 'utf8', str(SKILL_ROOT / 'scripts/profile_store.py'),
+                    'update', '--archive', str(self.root), '--patch', str(patch_file), '--confirmed'],
+                    capture_output=True, encoding='utf-8')
+                self.assertEqual(result.returncode, 1)
+                self.assertNotIn('Traceback', result.stderr)
+                self.assertTrue(result.stderr.strip())
+                self.assertEqual((self.root / 'FAMILY-profile.json').read_bytes(), original)
+        update_profile(self.root, {'children': [{'id': 'child-a', 'school_baselines': [baseline('2030-08-20', 2)]}]}, True)
+        self.assertEqual(len(read_profile(self.root)['children'][0]['school_baselines']), 2)
+
 
 if __name__ == '__main__':
     unittest.main()
